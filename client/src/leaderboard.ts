@@ -20,6 +20,7 @@ let board: Leaderboard | null = null;
 let shownTrack: TrackId = TRACKS[0].id;
 let shownGame: GameId = 'car';
 let myNick = '';
+let failed = false;
 
 function render() {
   const list = byId('recordsList');
@@ -42,7 +43,9 @@ function render() {
   }
   byId('recordsTitle').textContent = shownGame === 'car' ? 'Рекорды круга' : 'Рекорды «Чёрной дыры»';
   if (!board) {
-    list.replaceChildren(el('li', 'empty', 'Загрузка…'));
+    // Сбой не должен выглядеть как пустая таблица
+    list.replaceChildren(el('li', 'empty', failed ? 'Не удалось загрузить таблицу. Проверьте связь и откройте её ещё раз.' : 'Загрузка…'));
+    byId('recordsNote').textContent = '';
     return;
   }
   const rows =
@@ -69,13 +72,14 @@ export async function openLeaderboard(game: GameId, track: TrackId, nick: string
   byId('recordsHint').hidden = myNick !== '' && myNick !== 'гонщик';
   byId('recordsDialog').hidden = false;
   byId('recordsClose').focus();
+  failed = false;
   render();
   try {
     const res = await fetch('/api/records');
+    if (!res.ok) throw new Error(String(res.status));
     board = (await res.json()) as Leaderboard;
   } catch {
-    board = { laps: {}, hole: [], stored: false };
-    byId('recordsNote').textContent = 'Не удалось загрузить таблицу. Проверьте связь.';
+    failed = true;
   }
   render();
 }
